@@ -16,9 +16,10 @@ Then open http://localhost:5781.
 ## Where things are
 
 - `index.html` is the whole page.
-- `assets/css/site.css` holds the styles. They are written for phones first; wide screens start at 900px.
-- `assets/js/data.js` holds the gowns, the WhatsApp number and every English and Arabic text. Edit a name, a description or a line of copy here.
-- `assets/js/site.js` runs the language switch, the gown cards and sheet, the fitting list and the booking form that writes the WhatsApp message.
+- `assets/css/site.css` holds the styles: two colours (near-black `#120d0e` and gold `#c9a25e`) on a paper ground. Phone layout starts below 820px.
+- `assets/js/data.js` holds the gowns and the WhatsApp number. Edit a gown's name or description here.
+- `assets/js/i18n.js` holds every Arabic and English line on the page, keyed by the element it fills.
+- `assets/js/site.js` runs the language switch, the gold thread, the moving collection strip, the fitting room with each gown's photos and full-screen viewer, and the booking form that writes the WhatsApp message.
 - `assets/img` has each photo in two sizes: `-640.webp` and `-1200.webp`.
 
 ## Add a gown
@@ -26,4 +27,4 @@ Then open http://localhost:5781.
 1. Save its photos as `assets/img/dressNN-640.webp` and `dressNN-1200.webp`.
 2. Add an entry to `DRESSES` in `data.js` with `cat: 'bridal'` or `'evening'`, its photo numbers, and the English and Arabic text.
 
-The page sends nothing and stores nothing on a server. The language choice and the chosen gowns stay in the visitor's own browser.
+The page sends nothing and stores nothing on a server. Only the language choice is kept, in the visitor's own browser.
