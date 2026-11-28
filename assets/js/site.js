@@ -46,7 +46,7 @@ function render() {
     return `<div class="txt"><div class="num" dir="ltr">0${k + 1} / 0${STORY.length}</div><h2>${esc(L(d.n))}</h2><div class="sub">${esc(L(d.sub))}</div><p>${esc(L(d.d))}</p><div class="chips">${chips}</div>
     <div class="acts"><button type="button" class="btn" data-add="${id}"></button><button type="button" class="link" data-try="${id}">${t().tryIt}</button></div></div>`; }).join('');
   txts = $$('.txt'); last = -1;
-  $$('.gown .col').forEach((im, k) => { im.alt = L(byId[STORY[k]].sub); });
+  $$('.gown .col img').forEach((im, k) => { im.alt = L(byId[STORY[k]].sub); });
 
   // strip, room thumbs, booking chips, times
   renderStrip();
@@ -65,13 +65,17 @@ $('#lang').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar';
 
 /* sketch -> gown chapters (photos are built once) */
 $('#gowns').innerHTML = STORY.map((id) => { const src = photo(byId[id].photos[0], 1200);
-  return `<div class="gown"><img class="sk" src="${src}" alt=""><img class="col" src="${src}" alt=""><i class="seam"></i></div>`; }).join('');
+  const sk = photo(byId[id].photos[0]).replace('-640.webp', '-sketch.webp'); // the pencil look, baked once (a live SVG filter stuttered on phones)
+  return `<div class="gown"><div class="rv sk"><img src="${sk}" alt=""></div><span class="paper-tag">CROQUIS</span><div class="rv col"><img src="${src}" alt=""></div><i class="seam"></i></div>`; }).join('');
 $('#bars').innerHTML = STORY.map(() => '<i></i>').join('');
 const ch = $('#ch'), gowns = $$('.gown'), bars = $$('#bars i'), na = $('#na'), nb = $('#nb');
 let txts = [], last = -1;
-function chapters() {
-  const r = ch.getBoundingClientRect(), n = STORY.length;
-  const p = reduce ? 1 : clamp(-r.top / (r.height - innerHeight));
+const chTarget = () => { const r = ch.getBoundingClientRect(); return reduce ? 1 : clamp(-r.top / (r.height - innerHeight)); };
+const put = new Map(); // write a style only when it changes
+const set = (el, v) => { if (put.get(el) !== v) { put.set(el, v); el.style.transform = v; } };
+const reveal = (el, hide, dir) => { const o = (dir * hide * 100).toFixed(3); set(el, `translate3d(0,${o}%,0)`); set(el.firstElementChild, `translate3d(0,${-o}%,0)`); };
+function chapters(p = chTarget()) {
+  const n = STORY.length;
   const i = Math.min(n - 1, Math.floor(p * n)), local = reduce ? 1 : clamp(p * n - i);
   if (i !== last) {
     gowns.forEach((g, k) => g.classList.toggle('on', k === i));
@@ -80,9 +84,8 @@ function chapters() {
     [na.textContent, nb.textContent] = t().notes[STORY[i]]; last = i;
   }
   const g = gowns[i], sk = clamp(local / .3), col = clamp((local - .38) / .45);
-  $('.sk', g).style.clipPath = `inset(0 0 ${(1 - sk) * 100}% 0)`;
-  $('.col', g).style.clipPath = `inset(${(1 - col) * 100}% 0 0 0)`;
-  const seam = $('.seam', g); seam.style.top = `${(1 - col) * 100}%`; seam.style.opacity = col > 0 && col < 1 ? 1 : 0;
+  reveal($('.sk', g), 1 - sk, -1); reveal($('.col', g), 1 - col, 1);
+  const seam = $('.seam', g); set(seam, `translate3d(0,${((1 - col) * 100).toFixed(3)}%,0)`); seam.style.opacity = col > 0 && col < 1 ? 1 : 0;
   const on = sk > .6 && col < .45 ? 1 : 0; na.style.opacity = on; nb.style.opacity = on;
 }
 
@@ -232,32 +235,58 @@ form.addEventListener('submit', (e) => {
 $('#dEdit').addEventListener('click', () => { done.hidden = true; form.hidden = false; });
 
 /* the gold thread from the first demo: it swings from side to side down the page as you scroll, behind the text */
-const svg = $('#thread'), tp = $('#tp'), knot = $('#knot');
-let len = 0, H = 1;
+// one small svg per swing, so only the piece being drawn changes; the knot moves by transform
+const thread = $('#thread');
+let pieces = [], len = 0, H = 1, knot = null, builtFor = '', vhW = 0, vhK = 0;
 function buildThread() {
   const W = document.documentElement.clientWidth; H = document.documentElement.scrollHeight;
-  svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const vh = innerHeight, cx = W / 2;
-  let d = `M ${cx} 0 C ${cx} ${vh * .12}, ${cx + 90} ${vh * .16}, ${cx + 60} ${vh * .22} S ${cx - 40} ${vh * .2}, ${cx} ${vh * .3}`;
+  if (W !== vhW) { vhW = W; vhK = innerHeight; } // a phone's address bar changes the height mid-scroll: keep the swing shape until the width changes
+  const vh = vhK;
+  if (builtFor === `${W}x${H}x${vh}`) return; builtFor = `${W}x${H}x${vh}`;
+  const cx = W / 2, parts = [[`M ${cx} 0 C ${cx} ${vh * .12}, ${cx + 90} ${vh * .16}, ${cx + 60} ${vh * .22} S ${cx - 40} ${vh * .2}, ${cx} ${vh * .3}`, 0, vh * .3]];
   let y = vh * .3, side = 1;
   while (y < H - vh * .5) {
     const ny = Math.min(H - vh * .3, y + vh * .9), sx = W * (side > 0 ? .9 : .1);
-    d += ` C ${cx} ${y + vh * .3}, ${sx} ${ny - vh * .45}, ${sx} ${ny - vh * .2} S ${cx} ${ny}, ${cx} ${ny}`;
+    parts.push([`M ${cx} ${y} C ${cx} ${y + vh * .3}, ${sx} ${ny - vh * .45}, ${sx} ${ny - vh * .2} S ${cx} ${ny}, ${cx} ${ny}`, y, ny]);
     y = ny; side = -side;
   }
-  tp.setAttribute('d', d); len = tp.getTotalLength(); tp.style.strokeDasharray = len; drawThread();
+  thread.style.height = `${H}px`;
+  thread.innerHTML = parts.map(([d, y0, y1]) => { const t = Math.floor(y0 - 8), h = Math.ceil(y1 - y0 + 16);
+    return `<svg width="${W}" height="${h}" viewBox="0 ${t} ${W} ${h}" style="top:${t}px"><path d="${d}"/></svg>`; }).join('') + '<i class="knot"></i>';
+  knot = $('.knot', thread); len = 0;
+  pieces = $$('path', thread).map((p) => { const l = p.getTotalLength(), o = { p, l, at: len, s: null }; len += l; p.style.strokeDasharray = `${l} ${l + 2}`; p.style.strokeDashoffset = l; return o; });
+  thShown = -1; drawThread(thTarget());
 }
-function drawThread() {
+const thTarget = () => reduce ? 1 : clamp((scrollY + innerHeight * .75) / H);
+function drawThread(f) {
   if (!len) return;
-  const f = reduce ? 1 : clamp((scrollY + innerHeight * .75) / H);
-  tp.style.strokeDashoffset = len * (1 - f);
-  const pt = tp.getPointAtLength(len * f); knot.setAttribute('cx', pt.x); knot.setAttribute('cy', pt.y);
+  const L = len * f; let tip = null;
+  for (const o of pieces) {
+    const s = L >= o.at + o.l ? 'full' : L <= o.at ? 'empty' : 'part';
+    if (s === 'part') { o.p.style.strokeDashoffset = o.l - (L - o.at); tip = o; }
+    else if (s !== o.s) o.p.style.strokeDashoffset = s === 'full' ? 0 : o.l;
+    o.s = s;
+  }
+  const last = pieces[pieces.length - 1], pt = tip ? tip.p.getPointAtLength(L - tip.at) : (L <= 0 ? pieces[0].p.getPointAtLength(0) : last.p.getPointAtLength(last.l));
+  knot.style.transform = `translate3d(${pt.x.toFixed(1)}px,${pt.y.toFixed(1)}px,0)`;
 }
 
 const hdr = $('#hdr');
-let tick = false;
-function frame() { drawThread(); chapters(); hdr.classList.toggle('solid', scrollY > 40); tick = false; }
-addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(frame); } }, { passive: true });
+/* one loop eases the thread and the chapters toward the scroll position, so a hard flick glides instead of jumping */
+let raf = 0, prev = 0, chShown = -1, thShown = -1;
+function loop(now) {
+  const dt = Math.min(64, now - (prev || now - 16)); prev = now;
+  const k = reduce ? 1 : 1 - Math.exp(-dt / 85);
+  const ct = chTarget(), tt = thTarget();
+  chShown = chShown < 0 ? ct : chShown + (ct - chShown) * k;
+  thShown = thShown < 0 ? tt : thShown + (tt - thShown) * k;
+  if (Math.abs(ct - chShown) < 2e-4) chShown = ct;
+  if (Math.abs(tt - thShown) * len < .25) thShown = tt;
+  chapters(chShown); drawThread(thShown);
+  if (chShown !== ct || thShown !== tt) raf = requestAnimationFrame(loop); else { raf = 0; prev = 0; }
+}
+function frame() { hdr.classList.toggle('solid', scrollY > 40); if (!raf) raf = requestAnimationFrame(loop); }
+addEventListener('scroll', frame, { passive: true });
 addEventListener('resize', () => { buildThread(); frame(); });
 addEventListener('load', () => { renderStrip(); buildThread(); frame(); });
 new ResizeObserver(() => buildThread()).observe(document.body);
