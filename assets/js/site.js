@@ -91,7 +91,7 @@ function chapters(p = chTarget()) {
 
 /* collection: a strip that drifts by itself; a touch or the mouse stops it so she can choose */
 const strip = $('#strip'), track = $('#grid');
-let filter = 'all', x = 0, period = 1, paused = false, onScreen = false, resumeT = 0, drag = null, moved = false;
+let filter = 'all', drawn = '', x = 0, period = 1, lastT = 0, paused = false, onScreen = false, resumeT = 0, drag = null, moved = false;
 const CARD_SIZES = '(max-width: 820px) 62vw, 320px';
 function card(d, clone) {
   const a = d.photos[0], b = d.photos[1] || a, ti = clone ? ' tabindex="-1"' : '';
@@ -107,11 +107,13 @@ function renderStrip() {
   period = track.children[n].offsetLeft - track.children[0].offsetLeft || 1;
   const copies = Math.max(2, Math.ceil(strip.clientWidth / period) + 1);
   for (let k = 2; k < copies; k++) track.insertAdjacentHTML('beforeend', list.map((d) => card(d, true)).join(''));
-  x = 0; strip.scrollLeft = 0; sync();
+  // same list again (late load, language): keep her place in the loop; a new filter starts at the first gown
+  x = drawn === filter ? x % period : 0; drawn = filter; strip.scrollLeft = x; sync();
 }
-function drift() {
+function drift(now) {
+  const dt = lastT ? Math.min(50, now - lastT) : 16; lastT = now; // same speed at 60 and 120 Hz
   if (paused || reduce || !onScreen) x = strip.scrollLeft;
-  else { x += 0.45; strip.scrollLeft = x; }
+  else { x += dt * 0.027; strip.scrollLeft = x; }
   if (x >= period) { x -= period; strip.scrollLeft = x; } else if (x < 1 && paused && !drag) { x += period; strip.scrollLeft = x; }
   requestAnimationFrame(drift);
 }
@@ -290,4 +292,4 @@ addEventListener('scroll', frame, { passive: true });
 addEventListener('resize', () => { buildThread(); frame(); });
 addEventListener('load', () => { renderStrip(); buildThread(); frame(); });
 new ResizeObserver(() => buildThread()).observe(document.body);
-render(); fill('zeitoun'); frame(); requestAnimationFrame(drift);
+render(); fill('yasmine'); frame(); requestAnimationFrame(drift);
